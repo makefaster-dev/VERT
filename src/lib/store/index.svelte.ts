@@ -2,7 +2,6 @@ import { browser } from "$app/environment";
 import { byNative, converters } from "$lib/converters";
 import { error, log } from "$lib/util/logger";
 import { VertFile } from "$lib/types";
-import { parseBlob, selectCover } from "music-metadata";
 import { writable } from "svelte/store";
 import { addDialog } from "./DialogProvider";
 import PQueue from "p-queue";
@@ -49,6 +48,10 @@ class Files {
 			try {
 				if (isAudio) {
 					// try to get the thumbnail from the audio via music-metadata
+					// (loaded on demand so it stays off the boot critical path)
+					const { parseBlob, selectCover } = await import(
+						"music-metadata"
+					);
 					const { common } = await parseBlob(file.file, {
 						skipPostHeaders: true,
 					});
