@@ -8,7 +8,7 @@
  * below is dead-code-eliminated from the client bundle.
  */
 
-type SanitizeHtmlFn = typeof import("sanitize-html").default;
+type SanitizeHtmlFn = typeof import("sanitize-html");
 
 let sanitizeHtmlServer: SanitizeHtmlFn | null = null;
 if (import.meta.env.SSR) {
@@ -37,11 +37,7 @@ function isAllowedHref(value: string): boolean {
 	}
 }
 
-function copyAllowedNodes(
-	src: Node,
-	dst: Node,
-	allowedTags: string[],
-): void {
+function copyAllowedNodes(src: Node, dst: Node, allowedTags: string[]): void {
 	for (const node of Array.from(src.childNodes)) {
 		if (node.nodeType === Node.TEXT_NODE) {
 			dst.appendChild(document.createTextNode(node.nodeValue ?? ""));
