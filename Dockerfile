@@ -32,6 +32,13 @@ COPY . ./
 
 RUN bun run build
 
+# Precompress static assets so nginx can serve .gz siblings via gzip_static
+# instead of compressing (or not compressing) on the fly.
+RUN find build -type f \( \
+	-name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.json' \
+	-o -name '*.svg' -o -name '*.xml' -o -name '*.txt' -o -name '*.wasm' \
+	-o -name '*.webmanifest' \) -exec gzip -9 -k {} +
+
 FROM nginx:stable-alpine
 
 EXPOSE 80/tcp

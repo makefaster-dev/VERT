@@ -2,13 +2,13 @@ import { browser } from "$app/environment";
 import { byNative, converters } from "$lib/converters";
 import { error, log } from "$lib/util/logger";
 import { VertFile } from "$lib/types";
-import { parseBlob, selectCover } from "music-metadata";
 import { writable } from "svelte/store";
 import { addDialog } from "./DialogProvider";
 import PQueue from "p-queue";
 import { getLocale, setLocale } from "$lib/paraglide/runtime";
+import { loadCatalog } from "$lib/i18n-lazy/lazy-catalogs.js";
 import { m } from "$lib/paraglide/messages";
-import sanitizeHtml from "sanitize-html";
+import { sanitize } from "$lib/util/sanitizer";
 import { ToastManager } from "$lib/util/toast.svelte";
 import { GB } from "$lib/util/consts";
 
@@ -49,6 +49,10 @@ class Files {
 			try {
 				if (isAudio) {
 					// try to get the thumbnail from the audio via music-metadata
+					// (loaded on demand so it stays off the boot critical path)
+					const { parseBlob, selectCover } = await import(
+						"music-metadata"
+					);
 					const { common } = await parseBlob(file.file, {
 						skipPostHeaders: true,
 					});
@@ -126,9 +130,11 @@ class Files {
 
 		// check if completely transparent
 		const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-		const isTransparent = Array.from(imageData.data).every((value, index) => {
-			return (index + 1) % 4 !== 0 || value === 0;
-		});
+		const isTransparent = Array.from(imageData.data).every(
+			(value, index) => {
+				return (index + 1) % 4 !== 0 || value === 0;
+			},
+		);
 		if (isTransparent) {
 			canvas.remove();
 			return undefined;
@@ -271,7 +277,9 @@ class Files {
 			}
 			const converter = converters
 				.sort(byNative(format))
-				.find((converter) => converter.formatStrings().includes(format));
+				.find((converter) =>
+					converter.formatStrings().includes(format),
+				);
 			if (!converter) {
 				log(["files"], `no converter found for ${file.name}`);
 				this.files.push(new VertFile(file, format));
@@ -312,7 +320,10 @@ class Files {
 						action: () => {
 							this.files = [
 								...this.files.filter(
-									(f) => !f.converters.map((c) => c.name).includes("vertd"),
+									(f) =>
+										!f.converters
+											.map((c) => c.name)
+											.includes("vertd"),
 								),
 							];
 							this._warningShown = false;
@@ -321,7 +332,10 @@ class Files {
 					{
 						text: m["convert.external_warning.yes"](),
 						action: () => {
-							localStorage.setItem("acceptedExternalWarning", "true");
+							localStorage.setItem(
+								"acceptedExternalWarning",
+								"true",
+							);
 							this._warningShown = false;
 						},
 					},
@@ -337,7 +351,14 @@ class Files {
 	public add(file: VertFile[] | null | undefined): void;
 	public add(file: FileList | null | undefined): void;
 	public add(
-		file: VertFile | File | VertFile[] | File[] | FileList | null | undefined,
+		file:
+			| VertFile
+			| File
+			| VertFile[]
+			| File[]
+			| FileList
+			| null
+			| undefined,
 	) {
 		if (!file) return;
 		if (Array.isArray(file) || file instanceof FileList) {
@@ -461,10 +482,14 @@ export function updateLocale(newLocale: string) {
 
 	log(["locale"], `set to ${newLocale}`);
 	localStorage.setItem("locale", newLocale);
-	// @ts-expect-error shush
-	setLocale(newLocale, { reload: false });
-	// @ts-expect-error shush
-	locale.set(newLocale);
+	// load the locale's lazy translation catalog before re-rendering so the
+	// switch never paints base-locale fallbacks
+	loadCatalog(newLocale).then(() => {
+		// @ts-expect-error shush
+		setLocale(newLocale, { reload: false });
+		// @ts-expect-error shush
+		locale.set(newLocale);
+	});
 }
 
 export function link(
@@ -500,19 +525,7 @@ export function link(
 	return result;
 }
 
-export function sanitize(
-	html: string,
-	allowedTags: string[] = ["a", "b", "code", "br"],
-): string {
-	return sanitizeHtml(html, {
-		allowedTags: allowedTags,
-		allowedAttributes: {
-			a: ["href", "target", "rel", "class"],
-			"*": ["class"],
-		},
-		allowedSchemes: ["http", "https", "mailto", "blob"],
-	});
-}
+export { sanitize };
 
 /**
  * Binary search for a max value without knowing the exact value, only that it
@@ -551,7 +564,10 @@ export const getMaxArrayBufferSize = (): number => {
 	const cached = localStorage.getItem("maxArrayBufferSize");
 	if (cached) {
 		const parsed = Number(cached);
-		log(["converters"], `using cached max ArrayBuffer size: ${parsed} bytes`);
+		log(
+			["converters"],
+			`using cached max ArrayBuffer size: ${parsed} bytes`,
+		);
 		if (!isNaN(parsed) && parsed > 0) return parsed;
 	}
 

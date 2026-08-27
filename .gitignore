@@ -20,5 +20,8 @@ Thumbs.db
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
+# Generated per-locale translation catalogs (see scripts/splitLocaleMessages.mjs)
+/src/lib/i18n-lazy/catalogs
+
 # IDE
 .idea
