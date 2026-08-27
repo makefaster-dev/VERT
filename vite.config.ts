@@ -4,6 +4,7 @@ import { defineConfig, type PluginOption } from "vite";
 import svg from "@poppanator/sveltekit-svg";
 import wasm from "vite-plugin-wasm";
 import { execSync } from "child_process";
+import { splitLocaleMessages } from "./scripts/splitLocaleMessages.mjs";
 
 // coollify removes the .git folder but exposes commit via SOURCE_COMMIT env variable
 let commitHash = process.env.SOURCE_COMMIT
@@ -27,6 +28,10 @@ export default defineConfig(({ command }) => {
 			outdir: "./src/lib/paraglide",
 			strategy: ["localStorage", "preferredLanguage", "baseLocale"],
 		}),
+		// Must come right after the paraglide plugin: rewrites the compiled
+		// message modules so only the base locale ships in the boot bundle and
+		// other locales load as lazy catalog chunks.
+		splitLocaleMessages(),
 		svg({
 			includePaths: ["./src/lib/assets"],
 			svgoOptions: {

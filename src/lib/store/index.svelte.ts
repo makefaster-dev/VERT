@@ -6,6 +6,7 @@ import { writable } from "svelte/store";
 import { addDialog } from "./DialogProvider";
 import PQueue from "p-queue";
 import { getLocale, setLocale } from "$lib/paraglide/runtime";
+import { loadCatalog } from "$lib/i18n-lazy/lazy-catalogs.js";
 import { m } from "$lib/paraglide/messages";
 import { sanitize } from "$lib/util/sanitizer";
 import { ToastManager } from "$lib/util/toast.svelte";
@@ -464,10 +465,14 @@ export function updateLocale(newLocale: string) {
 
 	log(["locale"], `set to ${newLocale}`);
 	localStorage.setItem("locale", newLocale);
-	// @ts-expect-error shush
-	setLocale(newLocale, { reload: false });
-	// @ts-expect-error shush
-	locale.set(newLocale);
+	// load the locale's lazy translation catalog before re-rendering so the
+	// switch never paints base-locale fallbacks
+	loadCatalog(newLocale).then(() => {
+		// @ts-expect-error shush
+		setLocale(newLocale, { reload: false });
+		// @ts-expect-error shush
+		locale.set(newLocale);
+	});
 }
 
 export function link(
